@@ -1,0 +1,17 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: promtail-account-role
+  namespace: shop
+rules:
+  - apiGroups: [""]
+    resources:
+      - nodes
+      - services
+      - pods
+      - namespaces
+    verbs:
+      - get
+      - list
+      - watch
+      

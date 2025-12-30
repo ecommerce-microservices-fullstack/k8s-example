@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-postgres-deployment
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: inventory-postgres-deployment
+  template:
+    metadata:
+      labels:
+        app: inventory-postgres-deployment
+    spec:
+      containers:
+      - name: inventory-postgres-deployment
+        image: postgres:15
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+          - name: inventory-postgres-storage
+            mountPath: /var/lib/postgresql/data
+        env:
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: inventory-postgres-secret
+              key: POSTGRES_DB
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_USER
+              name: inventory-postgres-secret
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: POSTGRES_PASSWORD
+              name: inventory-postgres-secret
+        - name: POSTGRES_HOST
+          value: inventory-postgres-service
+        - name: POSTGRES_PORT
+          value: "5432"
+      volumes:
+        - name: inventory-postgres-storage
+          persistentVolumeClaim:
+            claimName: inventory-postgres-storage

@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: promtail-config
+  namespace: shop
+data:
+  promtail-config.yml: |
+    server:
+      http_listen_port: 9080
+      grpc_listen_port: 0
+
+    positions:
+      filename: /tmp/positions.yaml
+
+    clients:
+      - url: http://loki-service:3100/loki/api/v1/push
+
+    scrape_configs:
+      - job_name: system
+        static_configs:
+        - targets:
+            - localhost
+          labels:
+            job: varlogs
+            __path__: /var/log/*log
+
+      # - job_name: node
+      #   static_configs:
+      #   - targets:
+      #       - localhost
+      #     labels:
+      #       job: node
+      #       host: localhost
+      #       __path__: /var/lib/docker/containers/*/*log
+
+      - job_name: kubernetes-pods
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names:
+                - shop
+
+        pipeline_stages:
+          - docker: {}
+          
+          # Add service_type label based on container name
+          - labels:
+              container:
+              
+          - match:
+              selector: '{container=~"order-service|payment-service|inventory-service"}'
+              stages:
+                - static_labels:
+                    service_type: python_service
+                    
+          - match:
+              selector: '{container=~"kafka-service|zookeeper-service|postgres-service|loki.-service|promtail.-service|grafana-service"}'
+              stages:
+                - static_labels:
+                    service_type: infrastructure
+
+        relabel_configs:
+          # Keep only containers that have a name
+          - action: keep
+            source_labels: [__meta_kubernetes_pod_container_name]
+
+          # Add namespace label
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+
+          # Add pod name label
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+
+          # Add container name label
+          - source_labels: [__meta_kubernetes_pod_container_name]
+            target_label: container
+
+          # Add node name label
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+
+          # Add app label from pod labels
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            target_label: app
+
+          # Set the log path
+          - action: replace
+            source_labels: [__meta_kubernetes_pod_uid, __meta_kubernetes_pod_container_name]
+            separator: /
+            target_label: __path__
+            replacement: /var/log/pods/*$1/*.log
+            

@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana-deployment
+  namespace: shop
+spec:
+  selector:
+    matchLabels:
+      app: grafana-deployment
+  template:
+    metadata:
+      labels:
+        app: grafana-deployment
+    spec:
+      containers:
+      - name: grafana-deployment
+        image: grafana/grafana:main-ubuntu
+        resources:
+          limits:
+            memory: "128Mi"
+            cpu: "500m"
+        ports:
+        - containerPort: 3000
+        env:
+          - name: GF_SECURITY_ADMIN_USER
+            valueFrom:
+              secretKeyRef:
+                name: grafana-secrets
+                key: GF_SECURITY_ADMIN_USER
+          - name: GF_SECURITY_ADMIN_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: grafana-secrets
+                key: GF_SECURITY_ADMIN_PASSWORD
+        volumeMounts:
+          - name: grafana-config-ini
+            mountPath: /etc/grafana
+          - name: grafana-config-datasources
+            mountPath: /etc/grafana/provisioning/datasources
+          - name: grafana-config-dashboards
+            mountPath: /etc/grafana/provisioning/dashboards
+          - name: grafana-storage
+            mountPath: /var/lib/grafana
+
+      volumes:
+        - name: grafana-config-ini
+          configMap:
+            name: grafana-config-ini
+        - name: grafana-config-datasources
+          configMap:
+            name: grafana-config-datasources
+        - name: grafana-config-dashboards
+          configMap:
+            name: grafana-config-dashboards
+        - name: grafana-storage
+          persistentVolumeClaim:
+            claimName: grafana-storage
+            
